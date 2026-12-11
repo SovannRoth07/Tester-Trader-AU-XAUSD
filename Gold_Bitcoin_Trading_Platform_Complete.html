@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gold &amp; Bitcoin Analysis Platform</title>
+<meta name="claude:search" content="A dark trading dashboard for gold (XAUUSD) and Bitcoin (BTCUSD) with market overview, multi-timeframe analysis layout, signal board, a working position-size risk calculator and signal history. Resembles TradingView-style terminals. Market data feeds are not connected yet.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{color-scheme:dark;--bg:#070b14;--panel:#0d1424;--panel2:#111b30;--line:#1c2944;--tx:#e6ebf5;--mut:#8593ad;--g:#22c55e;--r:#ef4444;--a:#f5b94a;--bl:#4f8cff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.app{display:grid;grid-template-columns:200px 1fr;min-height:100vh}
+nav{background:var(--panel);border-right:1px solid var(--line);padding:16px 12px;position:sticky;top:0;height:100vh}
+.logo{font-weight:700;margin:0 8px 18px;letter-spacing:.3px}.logo span{color:var(--a)}
+nav button{display:block;width:100%;text-align:left;background:none;border:0;color:var(--mut);padding:10px 12px;border-radius:8px;font:inherit;cursor:pointer;margin-bottom:2px}
+nav button:hover{background:var(--panel2);color:var(--tx)}nav button.on{background:var(--panel2);color:var(--tx);box-shadow:inset 3px 0 var(--a)}
+main{padding:20px;min-width:0}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+h1{font-size:20px;margin:0}h2{font-size:15px;margin:0 0 10px;color:var(--mut);font-weight:600;text-transform:uppercase;letter-spacing:.6px}
+.pill{border:1px solid var(--line);background:var(--panel);padding:4px 10px;border-radius:999px;font-size:12px;color:var(--mut)}
+.grid{display:grid;gap:14px}.g2{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}.g4{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+.big{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums}.mut{color:var(--mut)}.sm{font-size:13px}
+.row{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)}.row:last-child{border:0}
+.tag{display:inline-block;padding:2px 9px;border-radius:6px;font-size:12px;font-weight:600;background:var(--panel2);color:var(--mut)}
+.up{color:var(--g)}.dn{color:var(--r)}.wait{color:var(--a)}
+.notice{border:1px dashed var(--a);background:rgba(245,185,74,.07);color:var(--a);padding:10px 14px;border-radius:10px;font-size:13px;margin-bottom:16px}
+.chart{height:520px;width:100%;overflow:hidden;border:1px solid var(--line);border-radius:10px;background:#0d1424}.chart-controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 12px}.chart-controls select{width:auto;min-width:145px}.chart-note{font-size:12px;color:var(--mut);margin-top:8px}
+.tabs{display:flex;gap:6px;margin-bottom:12px}.tabs button{background:var(--panel2);border:1px solid var(--line);color:var(--mut);padding:6px 14px;border-radius:8px;cursor:pointer;font:inherit}.tabs button.on{color:var(--tx);border-color:var(--a)}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:480px}th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);font-size:14px}th{color:var(--mut);font-weight:600;font-size:12px;text-transform:uppercase}
+label{display:block;font-size:13px;color:var(--mut);margin-bottom:4px}
+input,select{width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--tx);padding:9px 10px;border-radius:8px;font:inherit}
+input:focus,select:focus{outline:2px solid var(--bl);outline-offset:1px}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:12px}.form .full{grid-column:1/-1}
+footer{margin-top:24px;color:var(--mut);font-size:12px;border-top:1px solid var(--line);padding-top:14px}
+.view{display:none}.view.on{display:block}
+@media(max-width:760px){.app{grid-template-columns:1fr}nav{position:static;height:auto;display:flex;overflow-x:auto;gap:4px;padding:10px;border-right:0;border-bottom:1px solid var(--line)}nav .logo{display:none}nav button{width:auto;white-space:nowrap;margin:0}nav button.on{box-shadow:inset 0 -3px var(--a)}main{padding:14px}}
+</style>
+</head>
+<body>
+<div class="app">
+<nav>
+ <div class="logo">AU<span>·</span>BTC Analyst</div>
+ <button class="on" data-v="dash">Dashboard</button>
+ <button data-v="ana">Analysis</button>
+ <button data-v="sig">Signals</button>
+ <button data-v="risk">Risk calculator</button>
+ <button data-v="his">History</button>
+</nav>
+<main>
+<header>
+ <h1 id="title">Dashboard</h1>
+ <div><span class="pill" id="clock">UTC --:--</span> <span class="pill" id="sess">Session</span></div>
+</header>
+<div class="notice">Live public Binance market data powers price cards and the rule-based multi-timeframe signal engine. TradingView provides the interactive chart. Free public feeds have rate limits and can occasionally be unavailable.</div>
+
+<section class="view on" id="dash">
+ <div class="grid g2">
+  <div class="card"><h2>Gold · XAUUSD</h2><div class="big" id="gp">No data</div><div class="sm" id="gc"><span class="mut">Daily change: —</span></div>
+   <div class="row"><span class="mut">Trend (H1, EMA 20/50)</span><span class="tag" id="gt">—</span></div>
+   <div class="row"><span class="mut">Volatility (H1 ATR)</span><span class="tag" id="gv">—</span></div>
+   <div class="row"><span class="mut">Source</span><span class="tag" id="gs">Connecting…</span></div>
+   <div class="sm mut" style="margin-top:8px">Price is PAXG/USDT on Binance: a gold-backed token that tracks spot gold closely but is not the spot XAUUSD quote. Real-time.</div></div>
+  <div class="card"><h2>Bitcoin · BTCUSD</h2><div class="big" id="bp">No data</div><div class="sm" id="bc"><span class="mut">Daily change: —</span></div>
+   <div class="row"><span class="mut">Trend (H1, EMA 20/50)</span><span class="tag" id="bt">—</span></div>
+   <div class="row"><span class="mut">Volatility (H1 ATR)</span><span class="tag" id="bv">—</span></div>
+   <div class="row"><span class="mut">Source</span><span class="tag" id="bs">Connecting…</span></div>
+   <div class="sm mut" style="margin-top:8px">BTC/USDT on Binance (USDT ≈ USD). Real-time.</div></div>
+ </div>
+ <div class="grid g4" style="margin-top:14px">
+  <div class="card"><h2>Active setups</h2><div class="big">0</div></div>
+  <div class="card"><h2>Latest signal</h2><div class="big wait">WAIT</div><div class="sm mut">No trade</div></div>
+  <div class="card"><h2>Sentiment</h2><div class="big mut">—</div></div>
+  <div class="card"><h2>Session</h2><div class="big" id="sess2">—</div></div>
+ </div>
+ <div class="card" style="margin-top:14px">
+    <h2>Live interactive chart</h2>
+    <div class="chart-controls">
+      <label for="chartAsset" style="margin:0">Market</label>
+      <select id="chartAsset" aria-label="Chart market">
+        <option value="BINANCE:BTCUSDT">Bitcoin · BTC/USDT</option>
+        <option value="BINANCE:PAXGUSDT">Gold proxy · PAXG/USDT</option>
+      </select>
+      <label for="chartInterval" style="margin:0">Timeframe</label>
+      <select id="chartInterval" aria-label="Chart timeframe">
+        <option value="5">5 minutes</option>
+        <option value="15" selected>15 minutes</option>
+        <option value="60">1 hour</option>
+        <option value="240">4 hours</option>
+        <option value="D">1 day</option>
+        <option value="W">1 week</option>
+      </select>
+    </div>
+    <div class="chart" id="tradingview_chart" aria-label="TradingView interactive chart"></div>
+    <div class="chart-note">Chart supplied by TradingView. Market availability and data delay depend on the exchange and TradingView. Gold is shown as PAXG/USDT, a gold-backed token, not broker spot XAUUSD.</div>
+  </div>
+</section>
+
+<section class="view" id="ana">
+ <div class="tabs"><button class="on">XAUUSD</button><button>BTCUSD</button></div>
+ <div class="card scroll"><h2>Multi-timeframe overview</h2>
+ <table><tr><th>Timeframe</th><th>Trend</th><th>RSI 14</th><th>MACD</th><th>EMA 20/50/200</th><th>Structure</th></tr>
+ <tbody id="analysisRows"><tr><td colspan="6" class="mut">Waiting for market data…</td></tr></tbody></table></div>
+ <div class="grid g2" style="margin-top:14px">
+  <div class="card"><h2>Key levels</h2><div class="sm mut" id="keyLevels">Waiting for market data…</div></div>
+  <div class="card"><h2>Plain-English summary</h2><div class="sm mut" id="analysisSummary">Waiting for market data…</div></div>
+ </div>
+</section>
+
+<section class="view" id="sig">
+ <div class="notice">Rule-based technical signals from public Binance candles. Scores describe indicator/structure alignment, not the probability of profit. Wait for your broker's price and spread to confirm levels before trading.</div>
+ <div class="grid g2" id="signalCards">
+  <div class="card"><h2>Gold · PAXG/USDT</h2><div class="big wait">Analyzing…</div><p class="mut sm">Loading multi-timeframe candles.</p></div>
+  <div class="card"><h2>Bitcoin · BTC/USDT</h2><div class="big wait">Analyzing…</div><p class="mut sm">Loading multi-timeframe candles.</p></div>
+ </div>
+ <div class="card" style="margin-top:14px"><h2>Signal methodology</h2>
+  <p class="mut sm">Higher-timeframe trend alignment (D1/H4/H1), 15-minute EMA/RSI/MACD momentum, recent swing structure and a minimum 1:1.5 reward-to-risk filter. The engine can return WAIT / NO TRADE when conditions do not align. It does not use an AI model or guarantee outcomes.</p>
+ </div>
+ <div class="card" style="margin-top:14px"><h2>Setup score guide</h2>
+  <div class="row"><span>90–100</span><span class="up">Excellent</span></div>
+  <div class="row"><span>80–89</span><span class="up">Strong</span></div>
+  <div class="row"><span>70–79</span><span class="wait">Moderate</span></div>
+  <div class="row"><span>Below 70</span><span class="dn">No trade</span></div></div>
+</section>
+
+<section class="view" id="risk">
+ <div class="grid g2">
+ <div class="card"><h2>Position size</h2>
+  <div class="form">
+   <div class="full"><label for="as">Asset</label><select id="as"><option value="100">XAUUSD (1 lot = 100 oz)</option><option value="1">BTCUSD (1 lot = 1 BTC)</option></select></div>
+   <div><label for="bal">Account balance ($)</label><input id="bal" type="number" value="10000" min="0" step="any"></div>
+   <div><label for="rp">Risk per trade (%)</label><input id="rp" type="number" value="1" min="0" step="0.1"></div>
+   <div><label for="en">Entry price</label><input id="en" type="number" step="any"></div>
+   <div><label for="sl">Stop loss price</label><input id="sl" type="number" step="any"></div>
+   <div class="full"><label for="tp">Take profit price (optional)</label><input id="tp" type="number" step="any"></div>
+  </div></div>
+ <div class="card"><h2>Result</h2>
+  <div class="row"><span class="mut">Risk amount</span><b id="o1">—</b></div>
+  <div class="row"><span class="mut">Position size (units)</span><b id="o2">—</b></div>
+  <div class="row"><span class="mut">Position size (lots)</span><b id="o3">—</b></div>
+  <div class="row"><span class="mut">Potential profit</span><b id="o4">—</b></div>
+  <div class="row"><span class="mut">Risk : reward</span><b id="o5">—</b></div>
+  <p class="sm mut" id="msg">Enter entry and stop loss. Ignores spreads, fees and leverage limits; check your broker’s contract size.</p></div>
+ </div>
+</section>
+
+<section class="view" id="his">
+ <div class="grid g4">
+  <div class="card"><h2>Total signals</h2><div class="big">0</div></div>
+  <div class="card"><h2>Win rate</h2><div class="big mut">—</div></div>
+  <div class="card"><h2>Avg R:R</h2><div class="big mut">—</div></div>
+  <div class="card"><h2>Max drawdown</h2><div class="big mut">—</div></div>
+ </div>
+ <div class="card scroll" style="margin-top:14px"><h2>Recorded signals</h2>
+ <table><tr><th>Date</th><th>Asset</th><th>Side</th><th>Entry</th><th>SL</th><th>TP</th><th>Outcome</th></tr>
+ <tr><td colspan="7" class="mut">No signals recorded yet. Only real, logged signals checked against verified prices will be listed.</td></tr></table></div>
+</section>
+
+<footer>Decision-support tool only, not financial advice and not a guaranteed-profit system. Trading gold and crypto carries a high risk of loss. Backtest and use a demo account before risking real money.</footer>
+</main>
+</div>
+<script>
+(function(){
+ var titles={dash:"Dashboard",ana:"Market analysis",sig:"Trading signals",risk:"Risk calculator",his:"Signal history"};
+ var btns=document.querySelectorAll("nav button");
+ function show(id){
+  document.querySelectorAll(".view").forEach(function(v){v.classList.toggle("on",v.id===id)});
+  btns.forEach(function(b){b.classList.toggle("on",b.dataset.v===id)});
+  document.getElementById("title").textContent=titles[id];
+ }
+ btns.forEach(function(b){b.addEventListener("click",function(){show(b.dataset.v)})});
+ document.querySelectorAll(".tabs").forEach(function(t){t.addEventListener("click",function(e){
+  if(e.target.tagName!=="BUTTON")return;
+  t.querySelectorAll("button").forEach(function(b){b.classList.remove("on")});e.target.classList.add("on");
+ })});
+ function tick(){
+  var d=new Date(),h=d.getUTCHours(),m=d.getUTCMinutes(),s=[];
+  if(h<8)s.push("Asian");if(h>=7&&h<16)s.push("London");if(h>=12&&h<21)s.push("New York");
+  if(!s.length)s.push("Asian");
+  var name=s.join(" + ");
+  document.getElementById("clock").textContent="UTC "+("0"+h).slice(-2)+":"+("0"+m).slice(-2);
+  document.getElementById("sess").textContent=name;document.getElementById("sess2").textContent=name;
+ }
+ tick();setInterval(tick,30000);
+ var $=function(i){return document.getElementById(i)};
+ function f(n,d){return n.toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d})}
+ function calc(){
+  var bal=+$("bal").value,rp=+$("rp").value,en=parseFloat($("en").value),sl=parseFloat($("sl").value),tp=parseFloat($("tp").value),cs=+$("as").value;
+  var ids=["o1","o2","o3","o4","o5"];ids.forEach(function(i){$(i).textContent="—"});
+  if(!(bal>0)||!(rp>0)||isNaN(en)||isNaN(sl)){$("msg").textContent="Enter entry and stop loss. Ignores spreads, fees and leverage limits; check your broker’s contract size.";return}
+  var dist=Math.abs(en-sl);
+  if(dist===0){$("msg").textContent="Entry and stop loss can’t be the same price.";return}
+  var risk=bal*rp/100,units=risk/dist;
+  $("o1").textContent="$"+f(risk,2);$("o2").textContent=f(units,4);$("o3").textContent=f(units/cs,4);
+  var long=en>sl,msg=long?"Long setup (stop below entry).":"Short setup (stop above entry).";
+  if(!isNaN(tp)){
+   var ok=long?tp>en:tp<en;
+   if(ok){$("o4").textContent="$"+f(units*Math.abs(tp-en),2);$("o5").textContent="1 : "+f(Math.abs(tp-en)/dist,2)}
+   else msg="Take profit is on the wrong side of entry for this "+(long?"long":"short")+".";
+  }
+  $("msg").textContent=msg;
+ }
+ ["as","bal","rp","en","sl","tp"].forEach(function(i){$(i).addEventListener("input",calc)});
+})();
+</script>
+<script>
+(function(){
+ var HOSTS=["https://data-api.binance.vision","https://api.binance.com"];
+ var A=[{k:"g",s:"PAXGUSDT"},{k:"b",s:"BTCUSDT"}],ok={};
+ function $(i){return document.getElementById(i)}
+ function f(n,d){return n.toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d})}
+ function hm(){var d=new Date();return ("0"+d.getUTCHours()).slice(-2)+":"+("0"+d.getUTCMinutes()).slice(-2)+":"+("0"+d.getUTCSeconds()).slice(-2)+" UTC"}
+ async function api(path){
+  for(var i=0;i<HOSTS.length;i++){try{var r=await fetch(HOSTS[i]+path);if(r.ok)return await r.json()}catch(e){}}
+  throw new Error("feed unavailable");
+ }
+ function ema(v,n){var k=2/(n+1),e=v[0];for(var i=1;i<v.length;i++)e=v[i]*k+e*(1-k);return e}
+ function atr(c,n){var tr=[];for(var i=1;i<c.length;i++)tr.push(Math.max(c[i].h-c[i].l,Math.abs(c[i].h-c[i-1].c),Math.abs(c[i].l-c[i-1].c)));
+  var a=tr.slice(0,n).reduce(function(x,y){return x+y},0)/n;for(i=n;i<tr.length;i++)a=(a*(n-1)+tr[i])/n;return a}
+ function fail(k){
+  var was=ok[k];$(k+"s").textContent=was?"Stale · last update "+was:"Unavailable";$(k+"s").className="tag dn";
+  if(!was){$(k+"p").textContent="No data"}
+ }
+ async function tick(a){
+  try{
+   var t=await api("/api/v3/ticker/24hr?symbol="+a.s);
+   var px=+t.lastPrice,ch=+t.priceChangePercent;
+   $(a.k+"p").textContent="$"+f(px,2);
+   $(a.k+"c").innerHTML='<span class="'+(ch>=0?"up":"dn")+'">'+(ch>=0?"+":"")+f(ch,2)+'% (24h)</span>';
+   ok[a.k]=hm();$(a.k+"s").textContent="Live · Binance · "+ok[a.k];$(a.k+"s").className="tag up";
+  }catch(e){fail(a.k)}
+ }
+ async function kl(a){
+  try{
+   var d=await api("/api/v3/klines?symbol="+a.s+"&interval=1h&limit=200");
+   var c=d.map(function(x){return{h:+x[2],l:+x[3],c:+x[4]}}),cl=c.map(function(x){return x.c});
+   var e20=ema(cl,20),e50=ema(cl,50),px=cl[cl.length-1],gap=(e20-e50)/px;
+   var tr=Math.abs(gap)<0.001?"Sideways":(e20>e50&&px>e50?"Bullish":(e20<e50&&px<e50?"Bearish":"Sideways"));
+   var el=$(a.k+"t");el.textContent=tr;el.className="tag "+(tr==="Bullish"?"up":tr==="Bearish"?"dn":"wait");
+   var ap=atr(c,14)/px*100,lv=ap<0.3?"Low":ap<0.8?"Medium":"High";
+   $(a.k+"v").textContent=lv+" · "+f(ap,2)+"%";
+  }catch(e){}
+ }
+ A.forEach(function(a){tick(a);kl(a)});
+ setInterval(function(){A.forEach(tick)},15000);
+ setInterval(function(){A.forEach(kl)},60000);
+})();
+</script>
+
+<script>
+(function () {
+  var asset = document.getElementById("chartAsset");
+  var interval = document.getElementById("chartInterval");
+  var mount = document.getElementById("tradingview_chart");
+  if (!asset || !interval || !mount) return;
+
+  function renderTradingViewChart() {
+    mount.innerHTML = "";
+    var script = document.createElement("script");
+    script.src = "https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js";
+    script.async = true;
+    script.innerHTML = JSON.stringify({
+      autosize: true,
+      symbol: asset.value,
+      interval: interval.value,
+      timezone: "Etc/UTC",
+      theme: "dark",
+      style: "1",
+      locale: "en",
+      enable_publishing: false,
+      allow_symbol_change: true,
+      calendar: false,
+      support_host: "https://www.tradingview.com"
+    });
+    mount.appendChild(script);
+  }
+
+  asset.addEventListener("change", renderTradingViewChart);
+  interval.addEventListener("change", renderTradingViewChart);
+  renderTradingViewChart();
+})();
+</script>
+
+
+<script>
+/* Rule-based multi-timeframe signal engine.
+   Public Binance spot candles; no API key or paid AI service required. */
+(function () {
+  "use strict";
+  var HOSTS = ["https://data-api.binance.vision", "https://api.binance.com"];
+  var ASSETS = [
+    { key: "gold", name: "Gold proxy", symbol: "PAXGUSDT", label: "PAXG/USDT", digits: 2 },
+    { key: "btc", name: "Bitcoin", symbol: "BTCUSDT", label: "BTC/USDT", digits: 2 }
+  ];
+  var FRAMES = [
+    { key: "D1", interval: "1d", limit: 220 },
+    { key: "H4", interval: "4h", limit: 220 },
+    { key: "H1", interval: "1h", limit: 220 },
+    { key: "M15", interval: "15m", limit: 220 },
+    { key: "M5", interval: "5m", limit: 220 }
+  ];
+  var latest = {};
+  var selectedAnalysis = "gold";
+  var history = loadHistory();
+  var running = false;
+
+  function el(id) { return document.getElementById(id); }
+  function fmt(n, d) {
+    return Number(n).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+  }
+  function loadHistory() {
+    try { return JSON.parse(localStorage.getItem("au_btc_signal_history") || "[]"); }
+    catch (e) { return []; }
+  }
+  function saveHistory() {
+    try { localStorage.setItem("au_btc_signal_history", JSON.stringify(history.slice(0, 100))); }
+    catch (e) { /* Browser storage may be disabled; signals still work for this session. */ }
+  }
+  async function getJson(path) {
+    var lastError;
+    for (var i = 0; i < HOSTS.length; i++) {
+      try {
+        var response = await fetch(HOSTS[i] + path, { cache: "no-store" });
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        return await response.json();
+      } catch (err) { lastError = err; }
+    }
+    throw lastError || new Error("Market data unavailable");
+  }
+  function ema(values, period) {
+    var k = 2 / (period + 1), out = [], prev = values[0];
+    out.push(prev);
+    for (var i = 1; i < values.length; i++) {
+      prev = values[i] * k + prev * (1 - k);
+      out.push(prev);
+    }
+    return out;
+  }
+  function rsi(values, period) {
+    var gains = 0, losses = 0, i;
+    for (i = 1; i <= period; i++) {
+      var diff = values[i] - values[i - 1];
+      if (diff >= 0) gains += diff; else losses -= diff;
+    }
+    var avgGain = gains / period, avgLoss = losses / period;
+    for (i = period + 1; i < values.length; i++) {
+      var change = values[i] - values[i - 1];
+      avgGain = (avgGain * (period - 1) + Math.max(change, 0)) / period;
+      avgLoss = (avgLoss * (period - 1) + Math.max(-change, 0)) / period;
+    }
+    if (avgLoss === 0) return 100;
+    return 100 - 100 / (1 + avgGain / avgLoss);
+  }
+  function atr(candles, period) {
+    var trs = [];
+    for (var i = 1; i < candles.length; i++) {
+      var c = candles[i], p = candles[i - 1];
+      trs.push(Math.max(c.high - c.low, Math.abs(c.high - p.close), Math.abs(c.low - p.close)));
+    }
+    var value = trs.slice(0, period).reduce(function (a, b) { return a + b; }, 0) / period;
+    for (var j = period; j < trs.length; j++) value = (value * (period - 1) + trs[j]) / period;
+    return value;
+  }
+  function analyze(candles) {
+    var closes = candles.map(function (c) { return c.close; });
+    var e20 = ema(closes, 20), e50 = ema(closes, 50), e200 = ema(closes, 200);
+    var fast = ema(closes, 12), slow = ema(closes, 26);
+    var macdLine = fast.map(function (v, i) { return v - slow[i]; });
+    var signalLine = ema(macdLine, 9);
+    var last = candles[candles.length - 1], prev = candles[candles.length - 2];
+    var currentRsi = rsi(closes, 14), currentAtr = atr(candles, 14);
+    var trend = "Sideways";
+    if (last.close > e20[e20.length - 1] && e20[e20.length - 1] > e50[e50.length - 1] && e50[e50.length - 1] > e200[e200.length - 1]) trend = "Bullish";
+    if (last.close < e20[e20.length - 1] && e20[e20.length - 1] < e50[e50.length - 1] && e50[e50.length - 1] < e200[e200.length - 1]) trend = "Bearish";
+    var recent = candles.slice(-21, -1);
+    var swingHigh = Math.max.apply(null, recent.map(function (c) { return c.high; }));
+    var swingLow = Math.min.apply(null, recent.map(function (c) { return c.low; }));
+    var macdUp = macdLine[macdLine.length - 1] > signalLine[signalLine.length - 1];
+    return {
+      close: last.close, previousClose: prev.close, e20: e20[e20.length - 1],
+      e50: e50[e50.length - 1], e200: e200[e200.length - 1],
+      rsi: currentRsi, atr: currentAtr, trend: trend, macdUp: macdUp,
+      macd: macdLine[macdLine.length - 1] - signalLine[signalLine.length - 1],
+      swingHigh: swingHigh, swingLow: swingLow,
+      structure: last.close > swingHigh ? "Breakout ↑" : (last.close < swingLow ? "Breakdown ↓" : "Range")
+    };
+  }
+  async function loadAsset(asset) {
+    var result = {};
+    for (var i = 0; i < FRAMES.length; i++) {
+      var frame = FRAMES[i];
+      var raw = await getJson("/api/v3/klines?symbol=" + asset.symbol + "&interval=" + frame.interval + "&limit=" + frame.limit);
+      /* Ignore the currently-forming candle so signals use completed bars only. */
+      result[frame.key] = analyze(raw.slice(0, -1).map(function (x) {
+        return { time: +x[0], open: +x[1], high: +x[2], low: +x[3], close: +x[4], volume: +x[5] };
+      }));
+    }
+    return result;
+  }
+  function buildSignal(asset, data) {
+    var d = data.D1, h4 = data.H4, h1 = data.H1, m15 = data.M15, m5 = data.M5;
+    var bullish = d.trend === "Bullish" && h4.trend === "Bullish" && h1.trend === "Bullish";
+    var bearish = d.trend === "Bearish" && h4.trend === "Bearish" && h1.trend === "Bearish";
+    var side = bullish ? "BUY" : (bearish ? "SELL" : "WAIT");
+    var score = 0, reasons = [];
+    if (side !== "WAIT") {
+      score += 30; reasons.push("D1, H4 and H1 trend agree " + (side === "BUY" ? "bullishly" : "bearishly"));
+      var momentumOk = side === "BUY"
+        ? (m15.close > m15.e20 && m15.e20 > m15.e50 && m15.rsi >= 50 && m15.rsi <= 70 && m15.macdUp)
+        : (m15.close < m15.e20 && m15.e20 < m15.e50 && m15.rsi <= 50 && m15.rsi >= 30 && !m15.macdUp);
+      if (momentumOk) { score += 30; reasons.push("M15 EMA, RSI and MACD momentum confirm"); }
+      var m5Ok = side === "BUY"
+        ? (m5.close > m5.e20 && m5.macdUp)
+        : (m5.close < m5.e20 && !m5.macdUp);
+      if (m5Ok) { score += 15; reasons.push("M5 entry momentum confirms"); }
+      var structureOk = side === "BUY" ? (m15.close > m15.swingLow) : (m15.close < m15.swingHigh);
+      if (structureOk) { score += 10; reasons.push("Recent M15 swing structure is not opposing the setup"); }
+      var volatilityOk = m15.atr > 0 && m15.atr / m15.close < 0.025;
+      if (volatilityOk) { score += 5; reasons.push("M15 volatility is within the filter"); }
+      var rrOk = m15.atr > 0;
+      if (rrOk) { score += 10; reasons.push("ATR-based stop and targets can be calculated"); }
+    }
+    var entry = m15.close, stop = null, tp1 = null, tp2 = null, tp3 = null;
+    if (side === "BUY") {
+      stop = entry - 1.5 * m15.atr;
+      tp1 = entry + 1.5 * m15.atr;
+      tp2 = entry + 2.5 * m15.atr;
+      tp3 = entry + 3.5 * m15.atr;
+    } else if (side === "SELL") {
+      stop = entry + 1.5 * m15.atr;
+      tp1 = entry - 1.5 * m15.atr;
+      tp2 = entry - 2.5 * m15.atr;
+      tp3 = entry - 3.5 * m15.atr;
+    }
+    if (score < 70) side = "WAIT";
+    return {
+      asset: asset, side: side, score: score, entry: entry, stop: stop,
+      tp1: tp1, tp2: tp2, tp3: tp3, rr: "1:1.5 / 1:2.5 / 1:3.5",
+      reasons: reasons, data: data, generatedAt: Date.now(),
+      candleTime: m15.close
+    };
+  }
+  function signalCard(signal) {
+    var a = signal.asset, d = a.digits, isBuy = signal.side === "BUY", isSell = signal.side === "SELL";
+    var color = isBuy ? "up" : (isSell ? "dn" : "wait");
+    var title = signal.side === "WAIT" ? "WAIT / NO TRADE" : signal.side + " · " + a.label;
+    var details = signal.side === "WAIT"
+      ? "No setup currently meets the 70/100 rule-based quality threshold. Avoid forcing a trade."
+      : '<div class="row"><span class="mut">Entry (M15 close)</span><b>' + fmt(signal.entry, d) + '</b></div>' +
+        '<div class="row"><span class="mut">Stop Loss</span><b class="dn">' + fmt(signal.stop, d) + '</b></div>' +
+        '<div class="row"><span class="mut">Take Profit 1</span><b class="up">' + fmt(signal.tp1, d) + '</b></div>' +
+        '<div class="row"><span class="mut">Take Profit 2</span><b class="up">' + fmt(signal.tp2, d) + '</b></div>' +
+        '<div class="row"><span class="mut">Take Profit 3</span><b class="up">' + fmt(signal.tp3, d) + '</b></div>' +
+        '<div class="row"><span class="mut">Risk : reward</span><b>' + signal.rr + '</b></div>';
+    var reasonHtml = signal.reasons.length
+      ? '<ul class="sm mut">' + signal.reasons.map(function (r) { return "<li>" + r + "</li>"; }).join("") + "</ul>"
+      : '<p class="sm mut">Trend, momentum and confirmation filters are not aligned.</p>';
+    return '<div class="card"><h2>' + a.name + ' · ' + a.label + '</h2>' +
+      '<div class="big ' + color + '">' + title + '</div>' +
+      '<div class="row"><span class="mut">Setup quality score</span><b>' + signal.score + '/100</b></div>' +
+      '<div class="row"><span class="mut">Last M15 close</span><b>' + fmt(signal.data.M15.close, d) + '</b></div>' +
+      '<div class="row"><span class="mut">D1 / H4 / H1</span><b>' + signal.data.D1.trend + ' / ' + signal.data.H4.trend + ' / ' + signal.data.H1.trend + '</b></div>' +
+      details + '<h2 style="margin-top:12px">Why this result?</h2>' + reasonHtml +
+      '<p class="chart-note">Updated ' + new Date(signal.generatedAt).toLocaleTimeString() + ' · Signal is based on the latest completed/returned candle data and may change.</p></div>';
+  }
+  function updateAnalysis(asset, data) {
+    var rows = FRAMES.map(function (f) {
+      var x = data[f.key], cls = x.trend === "Bullish" ? "up" : (x.trend === "Bearish" ? "dn" : "wait");
+      return "<tr><td>" + f.key + "</td><td class='" + cls + "'>" + x.trend + "</td><td>" + fmt(x.rsi, 1) +
+        "</td><td class='" + (x.macd >= 0 ? "up" : "dn") + "'>" + (x.macd >= 0 ? "Bullish" : "Bearish") +
+        "</td><td>" + fmt(x.e20, asset.digits) + " / " + fmt(x.e50, asset.digits) + " / " + fmt(x.e200, asset.digits) +
+        "</td><td>" + x.structure + "</td></tr>";
+    }).join("");
+    if (el("analysisRows")) el("analysisRows").innerHTML = rows;
+    if (el("keyLevels")) el("keyLevels").textContent =
+      "M15 recent swing support: " + fmt(data.M15.swingLow, asset.digits) +
+      " · resistance: " + fmt(data.M15.swingHigh, asset.digits) +
+      " · ATR(14): " + fmt(data.M15.atr, asset.digits);
+    if (el("analysisSummary")) el("analysisSummary").textContent =
+      asset.label + ": D1 " + data.D1.trend + ", H4 " + data.H4.trend +
+      ", H1 " + data.H1.trend + ". M15 RSI is " + fmt(data.M15.rsi, 1) +
+      " and the M15 structure is " + data.M15.structure +
+      ". This is a rules-based snapshot, not a forecast.";
+  }
+  function recordSignal(signal) {
+    if (signal.side === "WAIT") return;
+    var candleKey = signal.asset.symbol + "|" + signal.side + "|" + Math.floor(signal.generatedAt / 900000);
+    if (history.some(function (h) { return h.key === candleKey; })) return;
+    history.unshift({
+      key: candleKey, date: new Date(signal.generatedAt).toISOString(),
+      asset: signal.asset.label, side: signal.side, entry: signal.entry,
+      sl: signal.stop, tp: signal.tp1, status: "Open · unverified"
+    });
+    history = history.slice(0, 100);
+    saveHistory();
+  }
+  function renderHistory() {
+    var body = el("historyRows");
+    if (!body) return;
+    if (!history.length) {
+      body.innerHTML = '<tr><td colspan="7" class="mut">No qualifying signals recorded yet.</td></tr>';
+      return;
+    }
+    body.innerHTML = history.map(function (h) {
+      return "<tr><td>" + new Date(h.date).toLocaleString() + "</td><td>" + h.asset +
+        "</td><td class='" + (h.side === "BUY" ? "up" : "dn") + "'>" + h.side +
+        "</td><td>" + fmt(h.entry, 2) + "</td><td>" + fmt(h.sl, 2) +
+        "</td><td>" + fmt(h.tp, 2) + "</td><td>" + h.status + "</td></tr>";
+    }).join("");
+  }
+  async function refresh() {
+    if (running) return;
+    running = true;
+    try {
+      var signals = [];
+      for (var i = 0; i < ASSETS.length; i++) {
+        var asset = ASSETS[i];
+        try {
+          var data = await loadAsset(asset);
+          latest[asset.key] = data;
+          var signal = buildSignal(asset, data);
+          signals.push(signal);
+          recordSignal(signal);
+          if (asset.key === selectedAnalysis) updateAnalysis(asset, data);
+        } catch (err) {
+          signals.push({ asset: asset, side: "WAIT", score: 0, reasons: ["Market data unavailable: " + (err.message || "feed error")],
+            data: { M15: { close: NaN }, D1: { trend: "—" }, H4: { trend: "—" }, H1: { trend: "—" } }, generatedAt: Date.now() });
+        }
+      }
+      if (el("signalCards")) el("signalCards").innerHTML = signals.map(signalCard).join("");
+      renderHistory();
+    } finally { running = false; }
+  }
+  var analysisButtons = document.querySelectorAll("#ana .tabs button");
+  analysisButtons.forEach(function (button, index) {
+    button.addEventListener("click", function () {
+      selectedAnalysis = index === 0 ? "gold" : "btc";
+      var chosen = ASSETS.filter(function (a) { return a.key === selectedAnalysis; })[0];
+      if (latest[selectedAnalysis]) updateAnalysis(chosen, latest[selectedAnalysis]);
+    });
+  });
+  refresh();
+  setInterval(refresh, 300000);
+  renderHistory();
+})();
+</script>
+
+</body>
+</html>
